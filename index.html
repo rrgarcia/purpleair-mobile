@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>PurpleAir – My Air Quality</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color-scheme: light dark;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background: #0b1020;
+      color: #f9fafb;
+      display: flex;
+      min-height: 100vh;
+      justify-content: center;
+      align-items: stretch;
+    }
+    .app {
+      max-width: 480px;
+      width: 100%;
+      padding: 16px;
+      box-sizing: border-box;
+    }
+    .card {
+      background: radial-gradient(circle at top, #1f2937, #020617);
+      border-radius: 24px;
+      padding: 20px 18px 16px;
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.7);
+    }
+    h1 {
+      font-size: 1.3rem;
+      margin: 0 0 8px;
+      text-align: center;
+    }
+    .subtitle {
+      font-size: 0.8rem;
+      opacity: 0.8;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .aqi-main {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .aqi-value {
+      font-size: 2.8rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .aqi-label {
+      font-size: 0.8rem;
+      opacity: 0.9;
+    }
+    .aqi-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+    .aqi-good    { background: #22c55e33; color: #4ade80; }
+    .aqi-moderate{ background: #eab30833; color: #facc15; }
+    .aqi-usg     { background: #f59e0b33; color: #fdba74; } /* Unhealthy SG */
+    .aqi-unhealthy{background:#ef444433; color:#fecaca;}
+    .aqi-vunhealthy{background:#8b5cf633; color:#ddd6fe;}
+    .aqi-hazardous{background:#7f1d1d; color:#fee2e2;}
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .metric {
+      background: rgba(15, 23, 42, 0.9);
+      border-radius: 14px;
+      padding: 8px;
+      text-align: center;
+      font-size: 0.8rem;
+    }
+    .metric-label {
+      opacity: 0.7;
+      margin-bottom: 4px;
+    }
+    .metric-value {
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+    .small {
+      font-size: 0.75rem;
+      opacity: 0.75;
+      margin-top: 4px;
+      text-align: center;
+    }
+    .controls {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    label {
+      font-size: 0.75rem;
+      opacity: 0.8;
+      margin-bottom: 2px;
+      display: block;
+    }
+    input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(15, 23, 42, 0.8);
+      color: inherit;
+      box-sizing: border-box;
+      font-size: 0.85rem;
+    }
+    input::placeholder {
+      color: rgba(148, 163, 184, 0.8);
+    }
+    button {
+      width: 100%;
+      border: none;
+      border-radius: 999px;
+      padding: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: linear-gradient(to right, #6366f1, #ec4899);
+      color: #f9fafb;
+      margin-top: 4px;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+    .status {
+      margin-top: 10px;
+      font-size: 0.75rem;
+      text-align: center;
+      min-height: 1.2em;
+    }
+    .status.error {
+      color: #fecaca;
+    }
+    .timestamp {
+      margin-top: 6px;
+      font-size: 0.75rem;
+      text-align: center;
+      opacity: 0.8;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <h1>My Air Quality</h1>
+      <div class="subtitle">Data from PurpleAir Developer API</div>
+
+      <div class="aqi-main">
+        <div>
+          <div id="aqiValue" class="aqi-value">–</div>
+        </div>
+        <div class="aqi-label">
+          <div id="aqiText">No data</div>
+          <span id="aqiBadge" class="aqi-badge aqi-good" style="display:none;"></span>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="metric">
+          <div class="metric-label">PM2.5</div>
+          <div id="pm25Value" class="metric-value">– μg/m³</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Temp</div>
+          <div id="tempValue" class="metric-value">– °C</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Humidity</div>
+          <div id="humidityValue" class="metric-value">– %</div>
+        </div>
+      </div>
+
+      <div class="small">
+        AQI calculated using US EPA PM2.5 breakpoints (not official). :contentReference[oaicite:4]{index=4}
+      </div>
+
+      <div class="timestamp" id="timestamp"></div>
+
+      <div class="controls">
+        <div>
+          <label for="sensorIndex">Sensor index</label>
+          <input id="sensorIndex" type="text"
+                 placeholder="e.g. 63217"
+                 value="YOUR_SENSOR_INDEX_HERE" />
+        </div>
+        <div>
+          <label for="apiKey">API key (read-only)</label>
+          <input id="apiKey" type="password"
+                 placeholder="Paste your PurpleAir READ key"
+                 value="YOUR_API_KEY_HERE" />
+        </div>
+        <button id="refreshBtn">Refresh now</button>
+        <div id="status" class="status"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const refreshBtn = document.getElementById('refreshBtn');
+    const statusEl = document.getElementById('status');
+
+    const aqiValueEl = document.getElementById('aqiValue');
+    const aqiTextEl = document.getElementById('aqiText');
+    const aqiBadgeEl = document.getElementById('aqiBadge');
+    const pm25ValueEl = document.getElementById('pm25Value');
+    const tempValueEl = document.getElementById('tempValue');
+    const humidityValueEl = document.getElementById('humidityValue');
+    const timestampEl = document.getElementById('timestamp');
+
+    function setStatus(msg, isError = false) {
+      statusEl.textContent = msg || '';
+      statusEl.classList.toggle('error', !!isError);
+    }
+
+    // US EPA PM2.5 AQI breakpoints
+    const AQI_BREAKPOINTS = [
+      { aqiLow: 0,   aqiHigh: 50,  concLow: 0.0,   concHigh: 12.0,  category: 'Good',                       badgeClass: 'aqi-good' },
+      { aqiLow: 51,  aqiHigh: 100, concLow: 12.1,  concHigh: 35.4,  category: 'Moderate',                   badgeClass: 'aqi-moderate' },
+      { aqiLow: 101, aqiHigh: 150, concLow: 35.5,  concHigh: 55.4,  category: 'Unhealthy for sensitive groups', badgeClass: 'aqi-usg' },
+      { aqiLow: 151, aqiHigh: 200, concLow: 55.5,  concHigh: 150.4, category: 'Unhealthy',                  badgeClass: 'aqi-unhealthy' },
+      { aqiLow: 201, aqiHigh: 300, concLow: 150.5, concHigh: 250.4, category: 'Very unhealthy',             badgeClass: 'aqi-vunhealthy' },
+      { aqiLow: 301, aqiHigh: 400, concLow: 250.5, concHigh: 350.4, category: 'Hazardous',                  badgeClass: 'aqi-hazardous' },
+      { aqiLow: 401, aqiHigh: 500, concLow: 350.5, concHigh: 500.4, category: 'Hazardous',                  badgeClass: 'aqi-hazardous' }
+    ];
+
+    function computeAqiFromPm25(pm) {
+      if (pm == null || isNaN(pm)) return { aqi: null, category: 'No data', badgeClass: 'aqi-good' };
+      const conc = Math.max(0, Math.min(pm, 500.4)); // clamp
+      const bp = AQI_BREAKPOINTS.find(b => conc >= b.concLow && conc <= b.concHigh);
+      if (!bp) return { aqi: null, category: 'Out of range', badgeClass: 'aqi-hazardous' };
+      const aqi = ((bp.aqiHigh - bp.aqiLow) / (bp.concHigh - bp.concLow)) * (conc - bp.concLow) + bp.aqiLow;
+      return { aqi: Math.round(aqi), category: bp.category, badgeClass: bp.badgeClass };
+    }
+
+    function updateUI(sensor) {
+      // pm2.5 field name contains a dot, so use bracket access
+      const pm25 = sensor['pm2.5'];
+      const temp = sensor.temperature;   // depending on fields selected
+      const humidity = sensor.humidity;
+
+      const { aqi, category, badgeClass } = computeAqiFromPm25(pm25);
+
+      if (aqi == null) {
+        aqiValueEl.textContent = '–';
+        aqiTextEl.textContent = category;
+        aqiBadgeEl.style.display = 'none';
+      } else {
+        aqiValueEl.textContent = aqi;
+        aqiTextEl.textContent = category;
+        aqiBadgeEl.textContent = category;
+        aqiBadgeEl.className = 'aqi-badge ' + badgeClass;
+        aqiBadgeEl.style.display = 'inline-block';
+      }
+
+      pm25ValueEl.textContent = (pm25 != null && !isNaN(pm25))
+        ? pm25.toFixed(1) + ' μg/m³'
+        : '– μg/m³';
+
+      tempValueEl.textContent = (temp != null && !isNaN(temp))
+        ? temp.toFixed(1) + ' °C'
+        : '– °C';
+
+      humidityValueEl.textContent = (humidity != null && !isNaN(humidity))
+        ? humidity.toFixed(0) + ' %'
+        : '– %';
+
+      if (sensor.last_seen) {
+        const dt = new Date(sensor.last_seen * 1000);
+        timestampEl.textContent = 'Last seen: ' + dt.toLocaleString();
+      } else {
+        timestampEl.textContent = '';
+      }
+    }
+
+    async function fetchSensor() {
+      const sensorIndex = document.getElementById('sensorIndex').value.trim();
+      const apiKey = document.getElementById('apiKey').value.trim();
+
+      if (!sensorIndex || !apiKey) {
+        setStatus('Enter sensor index and API key.', true);
+        return;
+      }
+
+      const url =
+        `https://api.purpleair.com/v1/sensors/${encodeURIComponent(sensorIndex)}` +
+        `?fields=pm2.5,temperature,humidity,last_seen`;
+
+      setStatus('Loading…');
+      refreshBtn.disabled = true;
+
+      try {
+        const response = await fetch(url, {
+          headers: {
+            'X-API-Key': apiKey
+          }
+        });
+
+        if (!response.ok) {
+          const text = await response.text();
+          console.error('PurpleAir error:', response.status, text);
+          throw new Error(`API error ${response.status}`);
+        }
+
+        const data = await response.json();
+        const sensor = data.sensor || data.sensors?.[0];
+
+        if (!sensor) {
+          throw new Error('No sensor data returned.');
+        }
+
+        updateUI(sensor);
+        setStatus('Updated just now.');
+      } catch (err) {
+        console.error(err);
+        setStatus(err.message || 'Failed to load data.', true);
+      } finally {
+        refreshBtn.disabled = false;
+      }
+    }
+
+    refreshBtn.addEventListener('click', fetchSensor);
+
+    // Optional: auto-load on first open if you’ve filled in defaults
+    window.addEventListener('load', () => {
+      const key = document.getElementById('apiKey').value.trim();
+      const idx = document.getElementById('sensorIndex').value.trim();
+      if (key && idx && key !== 'YOUR_API_KEY_HERE' && idx !== 'YOUR_SENSOR_INDEX_HERE') {
+        fetchSensor();
+      }
+    });
+  </script>
+</body>
+</html>
